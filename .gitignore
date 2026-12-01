@@ -480,3 +480,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Kyutix
+kyutix.db
+kyutix.db-*
+uploads/
+node_modules/
