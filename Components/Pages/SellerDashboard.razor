@@ -1,0 +1,169 @@
+@page "/seller"
+@attribute [Authorize(Roles = Roles.Seller)]
+@rendermode InteractiveServer
+@using System.Globalization
+@inject BookingService BookingService
+@inject DesignService DesignService
+@inject ShopOptions Shop
+
+<PageTitle>Artist dashboard · Kyutix</PageTitle>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <h1 class="@Ui.PageTitle">Hi, @displayName! 🎨</h1>
+        <p class="mt-1 font-semibold text-plum-600">Here's what's happening at your nail desk.</p>
+    </div>
+    <a href="seller/designs" class="@Ui.BtnPrimary">Manage my designs ✨</a>
+</div>
+
+@if (message is not null)
+{
+    <p class="@(Ui.AlertOk) mt-5" role="status">@message</p>
+}
+@if (error is not null)
+{
+    <p class="@(Ui.AlertError) mt-5" role="alert">@error</p>
+}
+
+@if (appointments is null)
+{
+    <p class="mt-10 text-center font-semibold text-plum-600">Loading… ✨</p>
+}
+else
+{
+    <div class="mt-6 grid grid-cols-3 gap-3 sm:gap-5">
+        <div class="rounded-3xl bg-peach-200 p-4 text-center sm:p-5">
+            <p class="font-display text-3xl font-bold text-plum-800 sm:text-4xl">@pending.Count</p>
+            <p class="text-xs font-bold text-plum-700 sm:text-sm">⏳ Waiting for you</p>
+        </div>
+        <div class="rounded-3xl bg-mint-200 p-4 text-center sm:p-5">
+            <p class="font-display text-3xl font-bold text-mint-700 sm:text-4xl">@confirmed.Count</p>
+            <p class="text-xs font-bold text-mint-700 sm:text-sm">✅ Upcoming</p>
+        </div>
+        <div class="rounded-3xl bg-lilac-200 p-4 text-center sm:p-5">
+            <p class="font-display text-3xl font-bold text-plum-800 sm:text-4xl">@designCount</p>
+            <p class="text-xs font-bold text-plum-700 sm:text-sm">💅 Live designs</p>
+        </div>
+    </div>
+
+    <h2 class="mt-10 font-display text-2xl font-bold text-plum-800">New requests ⏳</h2>
+    @if (pending.Count == 0)
+    {
+        <p class="@(Ui.Card) mt-4 p-6 text-center font-semibold text-plum-600">You're all caught up! No requests waiting. 🌸</p>
+    }
+    else
+    {
+        <div class="mt-4 space-y-4">
+            @foreach (var a in pending)
+            {
+                @Row(a)
+            }
+        </div>
+    }
+
+    <h2 class="mt-10 font-display text-2xl font-bold text-plum-800">Upcoming appointments ✅</h2>
+    @if (confirmed.Count == 0)
+    {
+        <p class="@(Ui.Card) mt-4 p-6 text-center font-semibold text-plum-600">Nothing confirmed yet.</p>
+    }
+    else
+    {
+        <div class="mt-4 space-y-4">
+            @foreach (var a in confirmed)
+            {
+                @Row(a)
+            }
+        </div>
+    }
+
+    @if (history.Count > 0)
+    {
+        <h2 class="mt-10 font-display text-2xl font-bold text-plum-800">History 🌙</h2>
+        <div class="mt-4 space-y-4">
+            @foreach (var a in history)
+            {
+                @Row(a)
+            }
+        </div>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private List<Appointment>? appointments;
+    private List<Appointment> pending = new();
+    private List<Appointment> confirmed = new();
+    private List<Appointment> history = new();
+    private int designCount;
+    private int userId;
+    private string displayName = "";
+    private string? message;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState;
+        userId = state.User.GetUserId();
+        displayName = state.User.Identity?.Name ?? "artist";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        appointments = await BookingService.GetForSellerAsync(userId);
+        designCount = (await DesignService.GetOwnedAsync(userId)).Count;
+
+        var now = DateTime.Now;
+        pending = appointments.Where(a => a.Status == AppointmentStatus.Pending && a.EndsAt > now).OrderBy(a => a.StartsAt).ToList();
+        confirmed = appointments.Where(a => a.Status == AppointmentStatus.Confirmed).OrderBy(a => a.StartsAt).ToList();
+        history = appointments
+            .Where(a => !pending.Contains(a) && !confirmed.Contains(a))
+            .OrderByDescending(a => a.StartsAt).Take(15).ToList();
+    }
+
+    private async Task ChangeAsync(int id, AppointmentStatus status, string success)
+    {
+        message = null;
+        error = await BookingService.UpdateStatusAsync(id, userId, status);
+        if (error is null) message = success;
+        await LoadAsync();
+    }
+
+    private Task ConfirmAsync(int id) => ChangeAsync(id, AppointmentStatus.Confirmed, "Appointment confirmed! 🎉");
+    private Task DeclineAsync(int id) => ChangeAsync(id, AppointmentStatus.Declined, "Request declined.");
+    private Task CompleteAsync(int id) => ChangeAsync(id, AppointmentStatus.Completed, "Marked as completed. 💖");
+    private Task CancelAsync(int id) => ChangeAsync(id, AppointmentStatus.Cancelled, "Appointment cancelled.");
+
+    private RenderFragment Row(Appointment a) => @<article class="@(Ui.Card) flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+        <img src="@a.Design.ImageUrl" alt="@a.Design.Title" class="h-28 w-20 shrink-0 rounded-2xl bg-blush-100 object-cover" />
+        <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-display text-lg font-semibold text-plum-800">@a.Design.Title</h3>
+                <StatusBadge Status="a.Status" />
+            </div>
+            <p class="mt-1 font-bold text-plum-700">
+                📅 @a.StartsAt.ToString("ddd, MMM d", CultureInfo.CurrentCulture)
+                · 🕒 @a.StartsAt.ToString("h:mm tt", CultureInfo.CurrentCulture)
+                · 💰 @Shop.Price(a.PriceAmount)
+            </p>
+            <p class="text-sm font-bold text-plum-600">👤 @a.Buyer.DisplayName (@a.Buyer.Email)</p>
+            @if (!string.IsNullOrWhiteSpace(a.Notes))
+            {
+                <p class="mt-1 rounded-xl bg-blush-50 px-3 py-2 text-sm font-semibold text-plum-700">📝 @a.Notes</p>
+            }
+        </div>
+        <div class="flex shrink-0 flex-wrap gap-2 sm:flex-col">
+            @if (a.Status == AppointmentStatus.Pending)
+            {
+                <button type="button" class="@Ui.BtnSmallMint" @onclick="() => ConfirmAsync(a.Id)">Confirm</button>
+                <button type="button" class="@Ui.BtnSmallDanger" @onclick="() => DeclineAsync(a.Id)">Decline</button>
+            }
+            else if (a.Status == AppointmentStatus.Confirmed)
+            {
+                <button type="button" class="@Ui.BtnSmallMint" @onclick="() => CompleteAsync(a.Id)">Mark done</button>
+                <button type="button" class="@Ui.BtnSmallDanger" @onclick="() => CancelAsync(a.Id)">Cancel</button>
+            }
+        </div>
+    </article>;
+}
