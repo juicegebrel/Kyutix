@@ -1,0 +1,58 @@
+@page "/artists"
+@inject DesignService DesignService
+
+<PageTitle>Nail artists · Kyutix</PageTitle>
+
+<section>
+    <h1 class="@Ui.PageTitle">Meet our nail artists 🎨</h1>
+    <p class="mt-1 font-semibold text-plum-600">Talented hands (and a lot of tiny brushes) behind every design.</p>
+
+    @if (artists is null)
+    {
+        <p class="mt-10 text-center font-semibold text-plum-600">Loading… ✨</p>
+    }
+    else if (artists.Count == 0)
+    {
+        <div class="@(Ui.Card) mx-auto mt-10 max-w-lg p-10 text-center">
+            <p class="text-5xl">🫧</p>
+            <p class="mt-3 font-display text-xl font-semibold">No artists have joined yet.</p>
+        </div>
+    }
+    else
+    {
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach (var item in artists)
+            {
+                <a href="artists/@item.Artist.Id" class="group flex flex-col overflow-hidden rounded-3xl border-2 border-blush-100 bg-white shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-soft">
+                    <div class="h-40 overflow-hidden bg-blush-100">
+                        @if (item.CoverImage is not null)
+                        {
+                            <img src="@item.CoverImage" alt="" class="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" loading="lazy" />
+                        }
+                    </div>
+                    <div class="flex flex-1 flex-col p-5">
+                        <div class="-mt-12 mb-3 grid h-14 w-14 place-items-center rounded-full border-4 border-white bg-blush-400 font-display text-2xl font-bold text-white shadow">
+                            @Ui.Initial(item.Artist.DisplayName)
+                        </div>
+                        <h2 class="font-display text-xl font-semibold text-plum-800">@(item.Artist.StudioName ?? item.Artist.DisplayName)</h2>
+                        <p class="text-sm font-bold text-plum-600/80">with @item.Artist.DisplayName</p>
+                        @if (!string.IsNullOrWhiteSpace(item.Artist.Bio))
+                        {
+                            <p class="mt-2 line-clamp-3 text-sm font-semibold text-plum-700">@item.Artist.Bio</p>
+                        }
+                        <p class="mt-auto pt-4 font-display text-sm font-semibold text-blush-600">@item.DesignCount design@(item.DesignCount == 1 ? "" : "s") →</p>
+                    </div>
+                </a>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private List<ArtistSummary>? artists;
+
+    protected override async Task OnInitializedAsync()
+    {
+        artists = await DesignService.GetArtistsAsync();
+    }
+}
