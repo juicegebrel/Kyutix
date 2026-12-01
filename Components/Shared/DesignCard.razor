@@ -1,0 +1,30 @@
+@inject ShopOptions Shop
+
+<a href="designs/@Design.Id" class="group block overflow-hidden rounded-3xl border-2 border-blush-100 bg-white shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-soft">
+    <div class="relative aspect-[4/5] overflow-hidden bg-blush-100">
+        <img src="@Design.ImageUrl" alt="@AltText" loading="lazy"
+             class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+        <span class="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 font-display text-xs font-semibold text-blush-600 shadow">
+            @(Design.Category == DesignCategory.Hands ? "💅 Manicure" : "🦶 Pedicure")
+        </span>
+    </div>
+    <div class="space-y-1.5 p-4">
+        <h3 class="font-display text-lg font-semibold leading-snug text-plum-800">@Design.Title</h3>
+        @if (Design.Seller is not null)
+        {
+            <p class="text-sm font-bold text-plum-600/80">by @(Design.Seller.StudioName ?? Design.Seller.DisplayName)</p>
+        }
+        <div class="flex items-center justify-between pt-1">
+            <span class="rounded-full bg-blush-100 px-3 py-1 font-display text-sm font-bold text-blush-700">@Shop.Price(Design.PriceAmount)</span>
+            <span class="text-xs font-bold text-plum-600/70">⏱ @Design.DurationMinutes min</span>
+        </div>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Design Design { get; set; } = default!;
+
+    private string AltText => Design.Category == DesignCategory.Hands
+        ? $"Hands with the nail design \"{Design.Title}\""
+        : $"Feet with the toenail design \"{Design.Title}\"";
+}
