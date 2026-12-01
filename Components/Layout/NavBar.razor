@@ -1,0 +1,36 @@
+<header class="sticky top-0 z-40 border-b-2 border-blush-100 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <a href="" class="group flex items-center gap-2.5">
+            <span class="grid h-11 w-11 place-items-center rounded-2xl bg-blush-100 text-2xl shadow-btn-soft transition group-hover:animate-wiggle">💅</span>
+            <span class="font-display text-2xl font-bold tracking-tight text-blush-600">Kyutix</span>
+        </a>
+
+        <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
+            <NavLinks />
+        </nav>
+
+        <div class="flex items-center gap-2">
+            <AuthorizeView>
+                <Authorized>
+                    <span class="hidden rounded-full bg-lilac-100 px-3 py-1.5 font-display text-sm font-semibold text-plum-700 lg:inline">
+                        Hi, @(context.User.Identity?.Name) 💖
+                    </span>
+                    <form method="post" action="/auth/logout">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="returnUrl" value="/" />
+                        <button type="submit" class="@Ui.BtnSmallGhost">Log out</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="login" class="@Ui.BtnSmallGhost">Log in</a>
+                    <a href="register" class="@Ui.BtnSmallPrimary">Sign up</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+
+    <!-- Mobile navigation: a horizontally scrollable row of pills -->
+    <nav class="flex gap-1 overflow-x-auto px-4 pb-3 md:hidden" aria-label="Main (mobile)">
+        <NavLinks />
+    </nav>
+</header>
