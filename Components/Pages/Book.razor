@@ -1,0 +1,214 @@
+@page "/book/{DesignId:int}"
+@attribute [Authorize(Roles = Roles.Buyer)]
+@rendermode InteractiveServer
+@using System.Globalization
+@inject DesignService DesignService
+@inject BookingService BookingService
+@inject ShopOptions Shop
+
+<PageTitle>Book @(design?.Title ?? "an appointment") · Kyutix</PageTitle>
+
+@if (loading)
+{
+    <p class="py-20 text-center font-semibold text-plum-600">Loading… ✨</p>
+}
+else if (design is null)
+{
+    <section class="mx-auto max-w-xl py-10 text-center">
+        <div class="@(Ui.Card) p-10">
+            <p class="text-6xl">🫥</p>
+            <h1 class="mt-4 font-display text-3xl font-bold">That design isn't available</h1>
+            <a href="designs" class="@(Ui.BtnPrimary) mt-6">Browse designs</a>
+        </div>
+    </section>
+}
+else if (booked is not null)
+{
+    <section class="mx-auto max-w-xl py-6">
+        <div class="@(Ui.Card) animate-pop p-8 text-center sm:p-10">
+            <p class="text-6xl">🎉</p>
+            <h1 class="mt-3 font-display text-3xl font-bold text-plum-800">Request sent!</h1>
+            <p class="mt-2 font-semibold text-plum-600">
+                @(design.Seller.StudioName ?? design.Seller.DisplayName) will confirm your appointment soon.
+                You can follow its status in <em>My bookings</em>.
+            </p>
+
+            <div class="mt-6 rounded-2xl bg-blush-50 p-5 text-left">
+                <p class="font-display text-lg font-semibold">@design.Title</p>
+                <p class="mt-1 font-bold text-plum-700">📅 @booked.StartsAt.ToString("dddd, MMMM d", CultureInfo.CurrentCulture)</p>
+                <p class="font-bold text-plum-700">🕒 @booked.StartsAt.ToString("h:mm tt", CultureInfo.CurrentCulture) – @booked.EndsAt.ToString("h:mm tt", CultureInfo.CurrentCulture)</p>
+                <p class="font-bold text-plum-700">💰 @Shop.Price(booked.PriceAmount)</p>
+            </div>
+
+            <div class="mt-6 flex flex-wrap justify-center gap-3">
+                <a href="my-appointments" class="@Ui.BtnPrimary">View my bookings</a>
+                <a href="designs" class="@Ui.BtnGhost">Keep browsing</a>
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    <h1 class="@Ui.PageTitle">Book your appointment 📅</h1>
+    <p class="mt-1 font-semibold text-plum-600">Pick a day and a time. Your artist will confirm the request.</p>
+
+    <div class="mt-8 grid gap-8 lg:grid-cols-5">
+        <!-- Design summary -->
+        <aside class="lg:col-span-2">
+            <div class="@(Ui.Card) overflow-hidden p-3 lg:sticky lg:top-28">
+                <img src="@design.ImageUrl" alt="@design.Title" class="aspect-[4/5] w-full rounded-2xl bg-blush-100 object-cover" />
+                <div class="p-3">
+                    <p class="font-display text-xl font-semibold">@design.Title</p>
+                    <p class="text-sm font-bold text-plum-600/80">by @(design.Seller.StudioName ?? design.Seller.DisplayName)</p>
+                    <div class="mt-3 flex items-center justify-between">
+                        <span class="rounded-full bg-blush-100 px-3 py-1 font-display text-sm font-bold text-blush-700">@Shop.Price(design.PriceAmount)</span>
+                        <span class="text-sm font-bold text-plum-600">⏱ @design.DurationMinutes min</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Booking form -->
+        <section class="@(Ui.Card) space-y-6 p-6 sm:p-8 lg:col-span-3">
+            @if (error is not null)
+            {
+                <p class="@Ui.AlertError" role="alert">@error</p>
+            }
+
+            <div>
+                <label for="book-date" class="@Ui.Label">1. Choose a day</label>
+                <input id="book-date" type="date" class="@Ui.Input sm:w-64"
+                       min="@MinAttr"
+                       max="@MaxAttr"
+                       value="@DateAttr"
+                       @onchange="OnDateChanged" />
+            </div>
+
+            <div>
+                <p class="@Ui.Label">2. Pick a time on @date.ToString("dddd, MMM d", CultureInfo.CurrentCulture)</p>
+                @if (loadingSlots)
+                {
+                    <p class="text-sm font-semibold text-plum-600">Checking the calendar… ✨</p>
+                }
+                else if (!slots.Any(s => s.Available))
+                {
+                    <p class="rounded-2xl bg-peach-100 px-4 py-3 text-sm font-bold text-plum-700">
+                        😢 No free times on this day. Try another date!
+                    </p>
+                }
+                <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    @foreach (var slot in slots)
+                    {
+                        var current = slot;
+                        <button type="button" disabled="@(!current.Available)" @onclick="() => selected = current.Start"
+                                aria-pressed="@(selected == current.Start)"
+                                class="@SlotClass(current)">
+                            @current.Start.ToString("h:mm tt", CultureInfo.CurrentCulture)
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div>
+                <label for="book-notes" class="@Ui.Label">3. Anything the artist should know? <span class="font-normal text-plum-600/70">(optional)</span></label>
+                <textarea id="book-notes" rows="3" maxlength="500" @bind="notes" @bind:event="oninput" class="@Ui.Input"
+                          placeholder="Nail length, allergies, colour tweaks, inspo ideas…"></textarea>
+                <p class="mt-1 text-right text-xs font-bold text-plum-600/60">@((notes ?? "").Length)/500</p>
+            </div>
+
+            @if (selected is not null)
+            {
+                <div class="rounded-2xl bg-lilac-100 px-4 py-3 text-sm font-bold text-plum-700">
+                    💖 @selected.Value.ToString("dddd, MMMM d", CultureInfo.CurrentCulture) at @selected.Value.ToString("h:mm tt", CultureInfo.CurrentCulture)
+                    · @Shop.Price(design.PriceAmount)
+                </div>
+            }
+
+            <button type="button" class="@(Ui.BtnPrimary) w-full text-lg" disabled="@(selected is null || saving)" @onclick="ConfirmAsync">
+                @(saving ? "Sending…" : "Request this appointment 💅")
+            </button>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public int DesignId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Design? design;
+    private Appointment? booked;
+    private List<SlotInfo> slots = new();
+    private DateTime date = DateTime.Today.AddDays(1);
+    private DateTime? selected;
+    private string? notes;
+    private string? error;
+    private bool loading = true;
+    private bool loadingSlots;
+    private bool saving;
+    private int userId;
+
+    private string MinAttr => MinDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private string MaxAttr => MaxDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private string DateAttr => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateTime MinDate => DateTime.Today;
+    private static DateTime MaxDate => DateTime.Today.AddDays(BookingService.MaxDaysAhead);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState;
+        userId = state.User.GetUserId();
+        design = await DesignService.GetAsync(DesignId);
+        if (design is not null) await LoadSlotsAsync();
+        loading = false;
+    }
+
+    private async Task LoadSlotsAsync()
+    {
+        loadingSlots = true;
+        selected = null;
+        slots = await BookingService.GetSlotsAsync(DesignId, date);
+        loadingSlots = false;
+    }
+
+    private async Task OnDateChanged(ChangeEventArgs e)
+    {
+        error = null;
+        if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var picked))
+        {
+            if (picked.Date < MinDate) picked = MinDate;
+            if (picked.Date > MaxDate) picked = MaxDate;
+            date = picked.Date;
+            await LoadSlotsAsync();
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (selected is null || saving) return;
+        saving = true;
+        error = null;
+
+        var (appointment, problem) = await BookingService.BookAsync(userId, DesignId, selected.Value, notes);
+        if (appointment is null)
+        {
+            error = problem;
+            await LoadSlotsAsync();
+        }
+        else
+        {
+            booked = appointment;
+        }
+
+        saving = false;
+    }
+
+    private string SlotClass(SlotInfo slot)
+    {
+        const string baseClass = "rounded-2xl border-2 px-3 py-3 font-display text-base font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blush-200 ";
+        if (!slot.Available) return baseClass + "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-400 line-through";
+        return selected == slot.Start
+            ? baseClass + "border-blush-500 bg-blush-500 text-white shadow-btn-soft"
+            : baseClass + "border-blush-200 bg-white text-blush-700 hover:-translate-y-0.5 hover:bg-blush-50";
+    }
+}
