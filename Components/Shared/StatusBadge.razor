@@ -1,0 +1,25 @@
+<span class="@Classes">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public AppointmentStatus Status { get; set; }
+
+    private string Classes => "inline-flex items-center gap-1 rounded-full px-3 py-1 font-display text-xs font-semibold " + Status switch
+    {
+        AppointmentStatus.Pending => "bg-peach-200 text-plum-700",
+        AppointmentStatus.Confirmed => "bg-mint-200 text-mint-700",
+        AppointmentStatus.Completed => "bg-lilac-200 text-plum-700",
+        AppointmentStatus.Declined => "bg-blush-100 text-blush-800",
+        AppointmentStatus.Cancelled => "bg-gray-100 text-gray-600",
+        _ => "bg-gray-100 text-gray-600",
+    };
+
+    private string Label => Status switch
+    {
+        AppointmentStatus.Pending => "⏳ Waiting for artist",
+        AppointmentStatus.Confirmed => "✅ Confirmed",
+        AppointmentStatus.Completed => "💖 Completed",
+        AppointmentStatus.Declined => "💔 Declined",
+        AppointmentStatus.Cancelled => "🚫 Cancelled",
+        _ => Status.ToString(),
+    };
+}
