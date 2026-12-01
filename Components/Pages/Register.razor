@@ -1,0 +1,151 @@
+@page "/register"
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Sign up · Kyutix</PageTitle>
+
+<section class="mx-auto max-w-xl">
+    <div class="@(Ui.Card) animate-pop p-7 sm:p-9">
+        <div class="text-center">
+            <p class="text-5xl">🎀</p>
+            <h1 class="mt-2 font-display text-3xl font-bold text-plum-800">Join Kyutix</h1>
+            <p class="mt-1 font-semibold text-plum-600">Create a free account to book appointments or show off your designs.</p>
+        </div>
+
+        @if (alreadyLoggedIn)
+        {
+            <div class="mt-6 space-y-3 text-center">
+                <p class="@Ui.AlertOk">You're already logged in. 🎉</p>
+                <a href="" class="@(Ui.BtnPrimary) w-full">Go to the home page</a>
+            </div>
+        }
+        else
+        {
+            @if (error is not null)
+            {
+                <p class="@(Ui.AlertError) mt-5" role="alert">@error</p>
+            }
+
+            <EditForm Model="Input" method="post" OnValidSubmit="RegisterAsync" FormName="register" class="role-form mt-6 space-y-5">
+                <DataAnnotationsValidator />
+
+                <fieldset>
+                    <legend class="@Ui.Label">I want to…</legend>
+                    <InputRadioGroup Name="Input.Role" @bind-Value="Input.Role">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-blush-200 bg-white p-4 transition hover:bg-blush-50 has-[:checked]:border-blush-500 has-[:checked]:bg-blush-50 has-[:checked]:shadow-btn-soft">
+                                <InputRadio Value="@Roles.Buyer" class="mt-1 h-5 w-5 accent-blush-500" />
+                                <span>
+                                    <span class="block font-display font-semibold text-plum-800">💅 Book appointments</span>
+                                    <span class="block text-sm font-semibold text-plum-600">I'm a customer looking for pretty nails</span>
+                                </span>
+                            </label>
+                            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-lilac-200 bg-white p-4 transition hover:bg-lilac-50 has-[:checked]:border-lilac-400 has-[:checked]:bg-lilac-50 has-[:checked]:shadow-btn-lilac">
+                                <InputRadio Value="@Roles.Seller" class="mt-1 h-5 w-5 accent-lilac-500" />
+                                <span>
+                                    <span class="block font-display font-semibold text-plum-800">🎨 Showcase my designs</span>
+                                    <span class="block text-sm font-semibold text-plum-600">I'm a nail artist taking bookings</span>
+                                </span>
+                            </label>
+                        </div>
+                    </InputRadioGroup>
+                </fieldset>
+
+                <div>
+                    <label for="reg-name" class="@Ui.Label">Your name</label>
+                    <InputText id="reg-name" @bind-Value="Input.DisplayName" class="@Ui.Input" autocomplete="name" placeholder="e.g. Mika" />
+                    <ValidationMessage For="() => Input.DisplayName" />
+                </div>
+
+                <div>
+                    <label for="reg-email" class="@Ui.Label">Email</label>
+                    <InputText id="reg-email" type="email" @bind-Value="Input.Email" class="@Ui.Input" autocomplete="email" placeholder="you@example.com" />
+                    <ValidationMessage For="() => Input.Email" />
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="reg-password" class="@Ui.Label">Password</label>
+                        <InputText id="reg-password" type="password" @bind-Value="Input.Password" class="@Ui.Input" autocomplete="new-password" placeholder="At least 8 characters" />
+                        <ValidationMessage For="() => Input.Password" />
+                    </div>
+                    <div>
+                        <label for="reg-confirm" class="@Ui.Label">Confirm password</label>
+                        <InputText id="reg-confirm" type="password" @bind-Value="Input.ConfirmPassword" class="@Ui.Input" autocomplete="new-password" placeholder="Same again" />
+                        <ValidationMessage For="() => Input.ConfirmPassword" />
+                    </div>
+                </div>
+
+                <!-- Only visible when "Showcase my designs" is selected (see .seller-only in app.css) -->
+                <div class="seller-only space-y-5 rounded-2xl border-2 border-dashed border-lilac-300 bg-lilac-50 p-4">
+                    <p class="font-display text-sm font-semibold text-plum-700">🎨 Your studio</p>
+                    <div>
+                        <label for="reg-studio" class="@Ui.Label">Studio name</label>
+                        <InputText id="reg-studio" @bind-Value="Input.StudioName" class="@Ui.Input" placeholder="e.g. Mika's Nail Nook" />
+                        <ValidationMessage For="() => Input.StudioName" />
+                    </div>
+                    <div>
+                        <label for="reg-bio" class="@Ui.Label">Short bio <span class="font-normal text-plum-600/70">(optional)</span></label>
+                        <InputTextArea id="reg-bio" @bind-Value="Input.Bio" rows="3" class="@Ui.Input" placeholder="Tell customers about your style…" />
+                        <ValidationMessage For="() => Input.Bio" />
+                    </div>
+                </div>
+
+                <button type="submit" class="@(Ui.BtnPrimary) w-full">Create my account 🎉</button>
+            </EditForm>
+
+            <p class="mt-6 text-center text-sm font-bold text-plum-600">
+                Already have an account?
+                <a href="@LoginHref" class="text-blush-600 underline decoration-2 underline-offset-2 hover:text-blush-700">Log in</a>
+            </p>
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "role")] public string? RoleHint { get; set; }
+
+    [SupplyParameterFromForm] private RegisterInput Input { get; set; } = new();
+
+    private string? error;
+    private bool alreadyLoggedIn;
+
+    private string LoginHref => string.IsNullOrEmpty(ReturnUrl)
+        ? "login"
+        : $"login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    protected override void OnInitialized()
+    {
+        alreadyLoggedIn = HttpContext?.User.Identity?.IsAuthenticated == true;
+
+        // Pre-select the artist option for links like /register?role=Seller (but never overwrite a submitted form).
+        if (HttpContext is not null && HttpMethods.IsGet(HttpContext.Request.Method)
+            && string.Equals(RoleHint, Roles.Seller, StringComparison.OrdinalIgnoreCase))
+        {
+            Input.Role = Roles.Seller;
+        }
+    }
+
+    private async Task RegisterAsync()
+    {
+        var (user, problem) = await Auth.RegisterAsync(Input);
+        if (user is null)
+        {
+            error = problem;
+            return;
+        }
+
+        await HttpContext!.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            AuthService.CreatePrincipal(user),
+            new AuthenticationProperties { IsPersistent = true });
+
+        var target = user.Role == Roles.Seller ? "/seller/designs" : SafeRedirect.Local(ReturnUrl);
+        Nav.NavigateTo(target, forceLoad: true);
+    }
+}

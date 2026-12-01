@@ -1,0 +1,121 @@
+@page "/login"
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject IWebHostEnvironment Env
+
+<PageTitle>Log in · Kyutix</PageTitle>
+
+<section class="mx-auto max-w-md">
+    <div class="@(Ui.Card) animate-pop p-7 sm:p-9">
+        <div class="text-center">
+            <p class="text-5xl">💖</p>
+            <h1 class="mt-2 font-display text-3xl font-bold text-plum-800">Welcome back!</h1>
+            <p class="mt-1 font-semibold text-plum-600">Log in to book appointments or manage your designs.</p>
+        </div>
+
+        @if (alreadyLoggedIn)
+        {
+            <div class="mt-6 space-y-3 text-center">
+                <p class="@Ui.AlertOk">You're already logged in. 🎉</p>
+                <a href="" class="@(Ui.BtnPrimary) w-full">Go to the home page</a>
+            </div>
+        }
+        else
+        {
+            @if (!string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith("/book", StringComparison.OrdinalIgnoreCase))
+            {
+                <p class="mt-5 rounded-2xl bg-lilac-100 px-4 py-3 text-center text-sm font-bold text-plum-700">
+                    📅 Log in to finish booking your appointment.
+                </p>
+            }
+
+            @if (error is not null)
+            {
+                <p class="@(Ui.AlertError) mt-5" role="alert">@error</p>
+            }
+
+            <EditForm Model="Input" method="post" OnValidSubmit="LoginAsync" FormName="login" class="mt-6 space-y-4">
+                <DataAnnotationsValidator />
+
+                <div>
+                    <label for="login-email" class="@Ui.Label">Email</label>
+                    <InputText id="login-email" type="email" @bind-Value="Input.Email" class="@Ui.Input" autocomplete="email" placeholder="you@example.com" />
+                    <ValidationMessage For="() => Input.Email" />
+                </div>
+
+                <div>
+                    <label for="login-password" class="@Ui.Label">Password</label>
+                    <InputText id="login-password" type="password" @bind-Value="Input.Password" class="@Ui.Input" autocomplete="current-password" placeholder="Your secret password" />
+                    <ValidationMessage For="() => Input.Password" />
+                </div>
+
+                <label class="flex cursor-pointer items-center gap-2 text-sm font-bold text-plum-700">
+                    <InputCheckbox @bind-Value="Input.RememberMe" class="h-5 w-5 rounded accent-blush-500" />
+                    Keep me logged in
+                </label>
+
+                <button type="submit" class="@(Ui.BtnPrimary) w-full">Log in ✨</button>
+            </EditForm>
+
+            <p class="mt-6 text-center text-sm font-bold text-plum-600">
+                New to Kyutix?
+                <a href="@RegisterHref" class="text-blush-600 underline decoration-2 underline-offset-2 hover:text-blush-700">Create an account</a>
+            </p>
+
+            @if (Env.IsDevelopment())
+            {
+                <div class="mt-6 rounded-2xl border-2 border-dashed border-lilac-300 bg-lilac-50 p-4 text-xs font-bold text-plum-700">
+                    <p class="font-display text-sm font-semibold">🧪 Demo accounts (development only)</p>
+                    <p class="mt-1">Customer: <code>buyer@kyutix.test</code></p>
+                    <p>Nail artist: <code>mika@kyutix.test</code></p>
+                    <p>Password for both: <code>Kyutix123!</code></p>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm] private LoginInput Input { get; set; } = new();
+
+    private string? error;
+    private bool alreadyLoggedIn;
+
+    private string RegisterHref => string.IsNullOrEmpty(ReturnUrl)
+        ? "register"
+        : $"register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    protected override void OnInitialized()
+    {
+        alreadyLoggedIn = HttpContext?.User.Identity?.IsAuthenticated == true;
+    }
+
+    private async Task LoginAsync()
+    {
+        var user = await Auth.ValidateAsync(Input.Email, Input.Password);
+        if (user is null)
+        {
+            error = "Hmm, that email or password isn't right. Please try again.";
+            return;
+        }
+
+        await HttpContext!.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            AuthService.CreatePrincipal(user),
+            new AuthenticationProperties { IsPersistent = Input.RememberMe });
+
+        var target = SafeRedirect.Local(ReturnUrl);
+
+        // Artists can't make bookings, so send them to their dashboard instead.
+        if (user.Role == Roles.Seller && (target == "/" || target.StartsWith("/book", StringComparison.OrdinalIgnoreCase)))
+            target = "/seller";
+
+        Nav.NavigateTo(target, forceLoad: true);
+    }
+}
