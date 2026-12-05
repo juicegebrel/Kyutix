@@ -1,4 +1,6 @@
 @page "/designs"
+@rendermode InteractiveServer
+@implements IDisposable
 @inject DesignService DesignService
 @inject NavigationManager Nav
 
@@ -15,18 +17,17 @@
             <a href="@CategoryHref(DesignCategory.Feet)" class="@(category == DesignCategory.Feet ? Ui.ChipOn : Ui.ChipOff)">🦶 Pedicures</a>
         </div>
 
-        <form method="get" action="designs" class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <form method="get" action="designs" @onsubmit="SearchNowAsync" class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             @if (category is not null)
             {
                 <input type="hidden" name="category" value="@category" />
             }
-            <input type="search" name="q" value="@Q" placeholder="Search designs or artists…" aria-label="Search designs" class="@Ui.Input sm:w-64" />
-            <select name="sort" aria-label="Sort designs" class="@Ui.InputBase w-auto">
-                <option value="" selected="@(string.IsNullOrEmpty(Sort))">Newest</option>
-                <option value="price-asc" selected="@(Sort == "price-asc")">Price: low to high</option>
-                <option value="price-desc" selected="@(Sort == "price-desc")">Price: high to low</option>
+            <input type="search" name="q" @bind="searchText" @bind:event="oninput" @bind:after="ScheduleSearch" placeholder="Search designs or artists…" aria-label="Search designs" class="@Ui.Input sm:w-64" />
+            <select name="sort" @bind="sortValue" @bind:after="SearchNowAsync" aria-label="Sort designs" class="@Ui.InputBase w-auto">
+                <option value="">Newest</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
             </select>
-            <button type="submit" class="@Ui.BtnSmallPrimary shrink-0">Search</button>
         </form>
     </div>
 
@@ -40,7 +41,7 @@
             <p class="text-5xl">🔎</p>
             <h2 class="mt-3 font-display text-2xl font-semibold">No designs found</h2>
             <p class="mt-1 font-semibold text-plum-600">Try a different search or clear the filters.</p>
-            <a href="designs" class="@(Ui.BtnPrimary) mt-5">Show everything</a>
+            <button type="button" @onclick="ClearFiltersAsync" class="@(Ui.BtnPrimary) mt-5">Show everything</button>
         </div>
     }
     else
@@ -56,22 +57,116 @@
 </section>
 
 @code {
+    private const int SearchDebounceMs = 500;
+
     [Parameter, SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
 
     private List<Design>? designs;
     private DesignCategory? category;
+    private string? searchText;
+    private string sortValue = "";
+    private CancellationTokenSource? debounceCts;
+    private int searchVersion;
+    private bool disposed;
 
     protected override async Task OnParametersSetAsync()
     {
+        CancelDebounce();
+        var version = ++searchVersion;
+
         category = Enum.TryParse<DesignCategory>(Category, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
             : null;
+        searchText = Q;
+        sortValue = Sort ?? "";
 
-        designs = await DesignService.SearchAsync(category, Q, Sort);
+        var results = await DesignService.SearchAsync(category, searchText, sortValue);
+        if (version == searchVersion)
+            designs = results;
+    }
+
+    private void ScheduleSearch()
+    {
+        CancelDebounce();
+        var version = ++searchVersion;
+        debounceCts = new CancellationTokenSource();
+        _ = DebounceSearchAsync(version, category, searchText, sortValue, debounceCts.Token);
+    }
+
+    private async Task DebounceSearchAsync(int version, DesignCategory? cat, string? query, string sort, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(SearchDebounceMs, ct);
+            var results = await DesignService.SearchAsync(cat, query, sort);
+            if (disposed || ct.IsCancellationRequested || version != searchVersion)
+                return;
+
+            await InvokeAsync(() =>
+            {
+                if (!disposed && version == searchVersion)
+                {
+                    designs = results;
+                    StateHasChanged();
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer keystroke, immediate search, or navigation.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Component was disposed while waiting.
+        }
+    }
+
+    private async Task SearchNowAsync()
+    {
+        CancelDebounce();
+        var version = ++searchVersion;
+
+        var results = await DesignService.SearchAsync(category, searchText, sortValue);
+        if (version == searchVersion)
+            designs = results;
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        searchText = null;
+        sortValue = "";
+        category = null;
+
+        if (!string.IsNullOrEmpty(Category) || !string.IsNullOrEmpty(Q) || !string.IsNullOrEmpty(Sort))
+        {
+            Nav.NavigateTo("designs");
+            return;
+        }
+
+        await SearchNowAsync();
+    }
+
+    private void CancelDebounce()
+    {
+        if (debounceCts is null) return;
+        debounceCts.Cancel();
+        debounceCts.Dispose();
+        debounceCts = null;
     }
 
     private string CategoryHref(DesignCategory? value)
-        => Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["category"] = value?.ToString() });
+        => Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["category"] = value?.ToString(),
+            ["q"] = string.IsNullOrWhiteSpace(searchText) ? null : searchText.Trim(),
+            ["sort"] = string.IsNullOrEmpty(sortValue) ? null : sortValue,
+        });
+
+    public void Dispose()
+    {
+        disposed = true;
+        CancelDebounce();
+    }
 }
