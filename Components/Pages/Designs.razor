@@ -15,18 +15,18 @@
             <a href="@CategoryHref(DesignCategory.Feet)" class="@(category == DesignCategory.Feet ? Ui.ChipOn : Ui.ChipOff)">🦶 Pedicures</a>
         </div>
 
-        <form method="get" action="designs" class="flex flex-wrap items-center gap-2">
+        <form method="get" action="designs" class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             @if (category is not null)
             {
                 <input type="hidden" name="category" value="@category" />
             }
             <input type="search" name="q" value="@Q" placeholder="Search designs or artists…" aria-label="Search designs" class="@Ui.Input sm:w-64" />
-            <select name="sort" aria-label="Sort designs" class="@Ui.Input w-auto">
+            <select name="sort" aria-label="Sort designs" class="@Ui.InputBase w-auto">
                 <option value="" selected="@(string.IsNullOrEmpty(Sort))">Newest</option>
                 <option value="price-asc" selected="@(Sort == "price-asc")">Price: low to high</option>
                 <option value="price-desc" selected="@(Sort == "price-desc")">Price: high to low</option>
             </select>
-            <button type="submit" class="@Ui.BtnSmallPrimary">Search</button>
+            <button type="submit" class="@Ui.BtnSmallPrimary shrink-0">Search</button>
         </form>
     </div>
 

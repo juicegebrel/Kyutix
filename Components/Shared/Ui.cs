@@ -31,9 +31,11 @@ public static class Ui
 
     public const string Card = "rounded-3xl border-2 border-blush-100 bg-white shadow-card";
 
-    public const string Input =
-        "w-full rounded-2xl border-2 border-blush-200 bg-blush-50/60 px-4 py-3 font-semibold text-plum-800 " +
+    public const string InputBase =
+        "rounded-2xl border-2 border-blush-200 bg-blush-50/60 px-4 py-3 font-semibold text-plum-800 " +
         "placeholder:font-normal placeholder:text-plum-600/50 transition focus:border-blush-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blush-100";
+
+    public const string Input = "w-full " + InputBase;
 
     public const string Label = "mb-1.5 block font-display text-sm font-semibold text-plum-700";
 
