@@ -30,8 +30,9 @@ builder.Services
 builder.Services.AddAuthorization();
 
 // ---- Data ----
-var connectionString = builder.Configuration.GetConnectionString("Default") ?? "Data Source=kyutix.db";
-builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseSqlite(connectionString));
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("Missing ConnectionStrings:Default");
+builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(connectionString));
 
 // ---- App services ----
 builder.Services.AddScoped<AuthService>();
