@@ -38,7 +38,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<DesignService>();
 builder.Services.AddScoped<BookingService>();
-builder.Services.AddScoped<ImageUploadService>();
+builder.Services.AddHttpClient<ImageUploadService>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("Shop").Get<ShopOptions>() ?? new ShopOptions());
 
 var app = builder.Build();

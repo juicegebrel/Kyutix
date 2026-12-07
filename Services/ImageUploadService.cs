@@ -1,13 +1,11 @@
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components.Forms;
 
 namespace Kyutix.Services;
 
-/// <summary>Saves artist photo uploads to the /uploads folder (outside wwwroot) after basic validation.</summary>
-public class ImageUploadService(IWebHostEnvironment env)
+public class ImageUploadService(HttpClient http, IConfiguration config, ILogger<ImageUploadService> log)
 {
     public const long MaxBytes = 5 * 1024 * 1024; // 5 MB
-
-    public string UploadsPath => Path.Combine(env.ContentRootPath, "uploads");
 
     public async Task<(string? Url, string? Error)> SaveAsync(IBrowserFile file)
     {
@@ -27,23 +25,48 @@ public class ImageUploadService(IWebHostEnvironment env)
             return (null, "We couldn't read that file. Please try another photo.");
         }
 
-        var ext = DetectExtension(bytes);
-        if (ext is null)
+        var type = Detect(bytes);
+        if (type is null)
             return (null, "Please upload a JPG, PNG or WebP photo.");
 
-        Directory.CreateDirectory(UploadsPath);
-        var name = $"{Guid.NewGuid():N}{ext}";
-        await File.WriteAllBytesAsync(Path.Combine(UploadsPath, name), bytes);
-        return ($"/uploads/{name}", null);
+        var baseUrl = config["Supabase:Url"]?.TrimEnd('/');
+        var key = config["Supabase:SecretKey"];
+        var bucket = config["Supabase:Bucket"] ?? "design-images";
+        if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(key))
+            return (null, "Image storage isn't configured yet.");
+
+        var name = $"{Guid.NewGuid():N}{type.Value.Ext}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/storage/v1/object/{bucket}/{name}");
+        request.Headers.Add("apikey", key);
+        if (key.StartsWith("eyJ")) // legacy JWT-style keys also expect a Bearer header
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        request.Content = new ByteArrayContent(bytes);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(type.Value.ContentType);
+
+        try
+        {
+            using var response = await http.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogError("Supabase upload failed: {Status} {Body}", (int)response.StatusCode, await response.Content.ReadAsStringAsync());
+                return (null, "We couldn't upload that photo right now. Please try again.");
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            log.LogError(ex, "Supabase upload failed");
+            return (null, "We couldn't reach image storage. Please try again.");
+        }
+
+        return ($"{baseUrl}/storage/v1/object/public/{bucket}/{name}", null);
     }
 
-    /// <summary>Checks the real file signature (not the client-supplied name or content type).</summary>
-    private static string? DetectExtension(byte[] b)
+    private static (string Ext, string ContentType)? Detect(byte[] b)
     {
-        if (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return ".jpg";
-        if (b.Length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return ".png";
+        if (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return (".jpg", "image/jpeg");
+        if (b.Length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return (".png", "image/png");
         if (b.Length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
-                           && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return ".webp";
+                           && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return (".webp", "image/webp");
         return null;
     }
 }
