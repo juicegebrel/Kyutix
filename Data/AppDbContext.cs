@@ -35,6 +35,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(a => a.Buyer).WithMany().HasForeignKey(a => a.BuyerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(a => a.Seller).WithMany().HasForeignKey(a => a.SellerId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(a => new { a.SellerId, a.StartsAt });
+            e.Property(a => a.StartsAt)
+                .HasColumnType("timestamp without time zone")
+                .HasConversion(
+                    v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified),
+                    v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified));
         });
     }
 }
