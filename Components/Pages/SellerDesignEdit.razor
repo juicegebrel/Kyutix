@@ -1,0 +1,58 @@
+@page "/seller/designs/{DesignId:int}/edit"
+@attribute [Authorize(Roles = Roles.Seller)]
+@rendermode InteractiveServer
+@inject DesignService DesignService
+@inject NavigationManager Nav
+
+<PageTitle>@(design is not null ? $"Edit {design.Title}" : "Edit design") · Kyutix</PageTitle>
+
+@if (loading)
+{
+    <p class="py-20 text-center font-semibold text-plum-600">Loading… ✨</p>
+}
+else if (design is null)
+{
+    <section class="mx-auto max-w-xl py-10 text-center">
+        <div class="@(Ui.Card) p-10">
+            <p class="text-6xl">🫥</p>
+            <h1 class="mt-4 font-display text-3xl font-bold">We couldn't find that design</h1>
+            <p class="mt-2 font-semibold text-plum-600">It may have been removed or belongs to another studio.</p>
+            <a href="seller/designs" class="@(Ui.BtnPrimary) mt-6">Back to my designs</a>
+        </div>
+    </section>
+}
+else
+{
+    <nav class="mb-4 text-sm font-bold text-plum-600" aria-label="Breadcrumb">
+        <a href="seller/designs" class="hover:text-blush-600">My designs</a>
+        <span class="mx-1">›</span>
+        <span>Edit @design.Title</span>
+    </nav>
+
+    <h1 class="@Ui.PageTitle">Edit design ✏️</h1>
+    <p class="mt-1 font-semibold text-plum-600">Update the details or swap out the photo for @design.Title.</p>
+
+    <SellerDesignForm UserId="userId" Design="design" OnSaved="HandleSaved" OnCancelled="GoBack" />
+}
+
+@code {
+    [Parameter] public int DesignId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Design? design;
+    private int userId;
+    private bool loading = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        var state = await AuthState;
+        userId = state.User.GetUserId();
+        design = await DesignService.GetOwnedAsync(userId, DesignId);
+        loading = false;
+    }
+
+    private void HandleSaved(bool _) => Nav.NavigateTo("seller/designs?updated=true");
+
+    private void GoBack() => Nav.NavigateTo("seller/designs");
+}

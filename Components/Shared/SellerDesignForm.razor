@@ -1,0 +1,183 @@
+@inject DesignService DesignService
+@inject ImageUploadService Uploads
+@inject ShopOptions Shop
+
+<section class="@(Ui.Card) mt-6 animate-pop p-6 sm:p-8">
+    @if (!string.IsNullOrEmpty(Heading))
+    {
+        <h2 class="mb-5 font-display text-2xl font-bold text-plum-800">@Heading</h2>
+    }
+
+    <EditForm Model="input" OnValidSubmit="SaveAsync" class="grid gap-8 lg:grid-cols-5">
+        <DataAnnotationsValidator />
+
+        <div class="space-y-4 lg:col-span-3">
+            <div>
+                <label for="d-title" class="@Ui.Label">Design name</label>
+                <InputText id="d-title" @bind-Value="input.Title" class="@Ui.Input" placeholder="e.g. Strawberry Milk Hearts" />
+                <ValidationMessage For="() => input.Title" />
+            </div>
+
+            <div>
+                <label for="d-desc" class="@Ui.Label">Description</label>
+                <InputTextArea id="d-desc" @bind-Value="input.Description" rows="3" class="@Ui.Input" placeholder="What makes this design special?" />
+                <ValidationMessage For="() => input.Description" />
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div>
+                    <label for="d-cat" class="@Ui.Label">Type</label>
+                    <InputSelect id="d-cat" @bind-Value="input.Category" class="@Ui.Input">
+                        <option value="@DesignCategory.Hands">💅 Manicure (hands)</option>
+                        <option value="@DesignCategory.Feet">🦶 Pedicure (feet)</option>
+                    </InputSelect>
+                </div>
+                <div>
+                    <label for="d-price" class="@Ui.Label">Price (@Shop.CurrencySymbol)</label>
+                    <InputNumber id="d-price" @bind-Value="input.PriceAmount" class="@Ui.Input" />
+                    <ValidationMessage For="() => input.PriceAmount" />
+                </div>
+                <div>
+                    <label for="d-mins" class="@Ui.Label">Minutes</label>
+                    <InputNumber id="d-mins" @bind-Value="input.DurationMinutes" class="@Ui.Input" />
+                    <ValidationMessage For="() => input.DurationMinutes" />
+                </div>
+            </div>
+
+            <fieldset class="space-y-3">
+                <legend class="@Ui.Label">Photo</legend>
+                <div class="rounded-2xl border-2 border-dashed border-blush-200 bg-blush-50 p-4">
+                    <InputFile OnChange="OnFileChosen" accept="image/png,image/jpeg,image/webp" class="w-full text-sm font-bold text-plum-700" />
+                    <p class="mt-2 text-xs font-bold text-plum-600/70">
+                        JPG, PNG or WebP, up to 5 MB. Portrait photos (4:5) look best.
+                        @if (input.Id is not null)
+                        {
+                            <span> Leave this empty to keep the current photo.</span>
+                        }
+                    </p>
+                    @if (uploadError is not null)
+                    {
+                        <p class="@(Ui.AlertError) mt-2" role="alert">@uploadError</p>
+                    }
+                </div>
+            </fieldset>
+
+            @if (saveError is not null)
+            {
+                <p class="@Ui.AlertError" role="alert">@saveError</p>
+            }
+
+            <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="@Ui.BtnPrimary" disabled="@saving">@(saving ? "Saving…" : "Save design 💖")</button>
+                <button type="button" class="@Ui.BtnGhost" @onclick="CancelAsync">Cancel</button>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2">
+            <p class="@Ui.Label">Preview</p>
+            <div class="overflow-hidden rounded-3xl border-4 border-white bg-blush-100 shadow-soft">
+                @if (PreviewUrl is not null)
+                {
+                    <img src="@PreviewUrl" alt="Design preview" class="aspect-[4/5] w-full object-cover" />
+                }
+                else
+                {
+                    <div class="grid aspect-[4/5] place-items-center p-6 text-center font-display font-semibold text-blush-600">
+                        📷 Choose a photo to see it here
+                    </div>
+                }
+            </div>
+        </div>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public int UserId { get; set; }
+    [Parameter] public Design? Design { get; set; }
+    [Parameter] public string? Heading { get; set; }
+    [Parameter] public EventCallback<bool> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancelled { get; set; }
+
+    private DesignInput input = new();
+    private bool initialized;
+    private int? loadedDesignId;
+    private bool saving;
+    private string? saveError;
+    private string? uploadError;
+    private string? existingImageUrl;
+    private string? uploadedUrl;
+
+    private string? PreviewUrl => uploadedUrl ?? existingImageUrl;
+
+    protected override void OnParametersSet()
+    {
+        if (initialized && Design?.Id == loadedDesignId)
+            return;
+
+        initialized = true;
+        loadedDesignId = Design?.Id;
+        uploadedUrl = null;
+        uploadError = saveError = null;
+
+        if (Design is not null)
+        {
+            input = new DesignInput
+            {
+                Id = Design.Id,
+                Title = Design.Title,
+                Description = Design.Description,
+                Category = Design.Category,
+                PriceAmount = Design.PriceAmount,
+                DurationMinutes = Design.DurationMinutes,
+            };
+            existingImageUrl = Design.ImageUrl;
+        }
+        else
+        {
+            input = new DesignInput();
+            existingImageUrl = null;
+        }
+    }
+
+    private async Task OnFileChosen(InputFileChangeEventArgs e)
+    {
+        uploadError = null;
+        var (url, problem) = await Uploads.SaveAsync(e.File);
+        if (url is null)
+        {
+            uploadError = problem;
+            return;
+        }
+        uploadedUrl = url;
+    }
+
+    private async Task SaveAsync()
+    {
+        saveError = null;
+
+        var imageUrl = uploadedUrl ?? existingImageUrl;
+        if (string.IsNullOrEmpty(imageUrl))
+        {
+            saveError = "Please upload a photo of your design.";
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var isEdit = input.Id.HasValue;
+            await DesignService.SaveAsync(UserId, input, imageUrl);
+            await OnSaved.InvokeAsync(isEdit);
+        }
+        catch (InvalidOperationException)
+        {
+            saveError = "We couldn't find that design anymore.";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private Task CancelAsync() => OnCancelled.InvokeAsync();
+}
