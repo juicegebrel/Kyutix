@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>a0520c7e-68b4-4f5e-ac83-94164326c1cc</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,6 +14,6 @@
   <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
     <PrivateAssets>all</PrivateAssets>
   </PackageReference>
-  </ItemGroup>
+</ItemGroup>
 
 </Project>
