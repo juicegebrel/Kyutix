@@ -14,8 +14,7 @@ public static class DbSeeder
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
         await using var db = await factory.CreateDbContextAsync();
 
-        await db.Database.EnsureCreatedAsync();
-        await EnsureSchemaAsync(db);
+        await db.Database.MigrateAsync();
         if (!seedDemoData || await db.Users.AnyAsync()) return;
 
         AppUser Seller(string email, string name, string studio, string bio) => new()
@@ -73,40 +72,5 @@ public static class DbSeeder
         );
 
         await db.SaveChangesAsync();
-    }
-
-    private static async Task EnsureSchemaAsync(AppDbContext db)
-    {
-        await db.Database.OpenConnectionAsync();
-        try
-        {
-            var conn = db.Database.GetDbConnection();
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText = "PRAGMA table_info('Designs');";
-            await using var reader = await cmd.ExecuteReaderAsync();
-
-            var hasIsVisible = false;
-            while (await reader.ReadAsync())
-            {
-                if (string.Equals(reader.GetString(1), "IsVisible", StringComparison.OrdinalIgnoreCase))
-                {
-                    hasIsVisible = true;
-                    break;
-                }
-            }
-
-            if (!hasIsVisible)
-            {
-                await reader.CloseAsync();
-                await db.Database.ExecuteSqlRawAsync(
-                    "ALTER TABLE Designs ADD COLUMN IsVisible INTEGER NOT NULL DEFAULT 1;");
-                await db.Database.ExecuteSqlRawAsync(
-                    "CREATE INDEX IF NOT EXISTS IX_Designs_IsActive_IsVisible_Category ON Designs (IsActive, IsVisible, Category);");
-            }
-        }
-        finally
-        {
-            await db.Database.CloseConnectionAsync();
-        }
     }
 }
