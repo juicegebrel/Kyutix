@@ -54,4 +54,6 @@ public class DesignInput
 
     [Range(15, 480, ErrorMessage = "Duration must be 15-480 minutes.")]
     public int DurationMinutes { get; set; } = 60;
+
+    public bool IsVisible { get; set; } = true;
 }

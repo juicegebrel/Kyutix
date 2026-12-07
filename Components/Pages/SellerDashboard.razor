@@ -112,7 +112,7 @@ else
     private async Task LoadAsync()
     {
         appointments = await BookingService.GetForSellerAsync(userId);
-        designCount = (await DesignService.GetOwnedAsync(userId)).Count;
+        designCount = (await DesignService.GetOwnedAsync(userId)).Count(d => d.IsVisible);
 
         var now = DateTime.Now;
         pending = appointments.Where(a => a.Status == AppointmentStatus.Pending && a.EndsAt > now).OrderBy(a => a.StartsAt).ToList();

@@ -24,7 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(d => d.Category).HasConversion<string>().HasMaxLength(20);
             e.Property(d => d.Title).HasMaxLength(80);
             e.HasOne(d => d.Seller).WithMany(u => u.Designs).HasForeignKey(d => d.SellerId).OnDelete(DeleteBehavior.Cascade);
-            e.HasIndex(d => new { d.IsActive, d.Category });
+            e.HasIndex(d => new { d.IsActive, d.IsVisible, d.Category });
         });
 
         b.Entity<Appointment>(e =>

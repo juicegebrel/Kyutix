@@ -40,7 +40,7 @@ public class BookingService(IDbContextFactory<AppDbContext> dbFactory)
     public async Task<List<SlotInfo>> GetSlotsAsync(int designId, DateTime date)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var design = await db.Designs.AsNoTracking().FirstOrDefaultAsync(d => d.Id == designId && d.IsActive);
+        var design = await db.Designs.AsNoTracking().FirstOrDefaultAsync(d => d.Id == designId && d.IsActive && d.IsVisible);
         if (design is null) return [];
 
         var existing = await ActiveForDayAsync(db, design.SellerId, date);
@@ -65,7 +65,7 @@ public class BookingService(IDbContextFactory<AppDbContext> dbFactory)
             if (buyer is null || buyer.Role != Roles.Buyer)
                 return (null, "Only customer accounts can book appointments.");
 
-            var design = await db.Designs.FirstOrDefaultAsync(d => d.Id == designId && d.IsActive);
+            var design = await db.Designs.FirstOrDefaultAsync(d => d.Id == designId && d.IsActive && d.IsVisible);
             if (design is null)
                 return (null, "That design isn't available anymore.");
 

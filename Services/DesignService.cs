@@ -12,7 +12,7 @@ public class DesignService(IDbContextFactory<AppDbContext> dbFactory)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
 
-        IQueryable<Design> query = db.Designs.AsNoTracking().Include(d => d.Seller).Where(d => d.IsActive);
+        IQueryable<Design> query = db.Designs.AsNoTracking().Include(d => d.Seller).Where(d => d.IsActive && d.IsVisible);
 
         if (category.HasValue)
         {
@@ -50,7 +50,7 @@ public class DesignService(IDbContextFactory<AppDbContext> dbFactory)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.Designs.AsNoTracking().Include(d => d.Seller)
-            .FirstOrDefaultAsync(d => d.Id == id && d.IsActive);
+            .FirstOrDefaultAsync(d => d.Id == id && d.IsActive && d.IsVisible);
     }
 
     /// <summary>Returns a seller's own active designs (including ones they can edit).</summary>
@@ -93,9 +93,21 @@ public class DesignService(IDbContextFactory<AppDbContext> dbFactory)
         design.DurationMinutes = input.DurationMinutes;
         design.ImageUrl = imageUrl;
         design.IsActive = true;
+        design.IsVisible = input.IsVisible;
 
         await db.SaveChangesAsync();
         return design;
+    }
+
+    /// <summary>Updates whether a seller's design is visible to buyers.</summary>
+    public async Task<bool> SetVisibilityAsync(int sellerId, int designId, bool isVisible)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var design = await db.Designs.FirstOrDefaultAsync(d => d.Id == designId && d.SellerId == sellerId && d.IsActive);
+        if (design is null) return false;
+        design.IsVisible = isVisible;
+        await db.SaveChangesAsync();
+        return true;
     }
 
     /// <summary>Archives a design (hides it from the gallery but keeps booking history intact).</summary>
@@ -119,7 +131,7 @@ public class DesignService(IDbContextFactory<AppDbContext> dbFactory)
             .ToListAsync();
 
         var designs = await db.Designs.AsNoTracking()
-            .Where(d => d.IsActive)
+            .Where(d => d.IsActive && d.IsVisible)
             .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
             .Select(d => new { d.SellerId, d.ImageUrl })
             .ToListAsync();
