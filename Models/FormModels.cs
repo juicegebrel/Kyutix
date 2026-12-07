@@ -54,8 +54,4 @@ public class DesignInput
 
     [Range(15, 480, ErrorMessage = "Duration must be 15-480 minutes.")]
     public int DurationMinutes { get; set; } = 60;
-
-    // Only used when the artist picks one of the built-in illustrations.
-    public string PresetTheme { get; set; } = "strawberry-milk";
-    public int PresetTone { get; set; } = 1;
 }

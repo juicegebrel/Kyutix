@@ -65,56 +65,21 @@
                 </div>
 
                 <fieldset class="space-y-3">
-                    <legend class="@Ui.Label">Picture</legend>
-                    <div class="flex flex-wrap gap-2">
-                        @if (input.Id is not null)
-                        {
-                            <label class="@(imageMode == "keep" ? Ui.ChipOn : Ui.ChipOff) cursor-pointer">
-                                <input type="radio" name="imgmode" class="sr-only" checked="@(imageMode == "keep")" @onchange="UseKeep" /> Keep current
-                            </label>
-                        }
-                        <label class="@(imageMode == "upload" ? Ui.ChipOn : Ui.ChipOff) cursor-pointer">
-                            <input type="radio" name="imgmode" class="sr-only" checked="@(imageMode == "upload")" @onchange="UseUpload" /> 📷 Upload my photo
-                        </label>
-                        <label class="@(imageMode == "preset" ? Ui.ChipOn : Ui.ChipOff) cursor-pointer">
-                            <input type="radio" name="imgmode" class="sr-only" checked="@(imageMode == "preset")" @onchange="UsePreset" /> 🎨 Cute illustration
-                        </label>
-                    </div>
-
-                    @if (imageMode == "upload")
-                    {
-                        <div class="rounded-2xl border-2 border-dashed border-blush-200 bg-blush-50 p-4">
-                            <InputFile OnChange="OnFileChosen" accept="image/png,image/jpeg,image/webp" class="w-full text-sm font-bold text-plum-700" />
-                            <p class="mt-2 text-xs font-bold text-plum-600/70">JPG, PNG or WebP, up to 5 MB. Portrait photos (4:5) look best.</p>
-                            @if (uploadError is not null)
+                    <legend class="@Ui.Label">Photo</legend>
+                    <div class="rounded-2xl border-2 border-dashed border-blush-200 bg-blush-50 p-4">
+                        <InputFile OnChange="OnFileChosen" accept="image/png,image/jpeg,image/webp" class="w-full text-sm font-bold text-plum-700" />
+                        <p class="mt-2 text-xs font-bold text-plum-600/70">
+                            JPG, PNG or WebP, up to 5 MB. Portrait photos (4:5) look best.
+                            @if (input.Id is not null)
                             {
-                                <p class="@(Ui.AlertError) mt-2" role="alert">@uploadError</p>
+                                <span> Leave this empty to keep the current photo.</span>
                             }
-                        </div>
-                    }
-                    else if (imageMode == "preset")
-                    {
-                        <div class="grid gap-4 rounded-2xl border-2 border-dashed border-lilac-300 bg-lilac-50 p-4 sm:grid-cols-2">
-                            <div>
-                                <label for="d-theme" class="@Ui.Label">Nail colour theme</label>
-                                <InputSelect id="d-theme" @bind-Value="input.PresetTheme" class="@Ui.Input">
-                                    @foreach (var theme in ArtLibrary.Themes)
-                                    {
-                                        <option value="@theme.Key">@theme.Emoji @theme.Name</option>
-                                    }
-                                </InputSelect>
-                            </div>
-                            <div>
-                                <label for="d-tone" class="@Ui.Label">Skin tone</label>
-                                <InputSelect id="d-tone" @bind-Value="input.PresetTone" class="@Ui.Input">
-                                    @foreach (var tone in ArtLibrary.Tones)
-                                    {
-                                        <option value="@tone.Id">@tone.Name</option>
-                                    }
-                                </InputSelect>
-                            </div>
-                        </div>
-                    }
+                        </p>
+                        @if (uploadError is not null)
+                        {
+                            <p class="@(Ui.AlertError) mt-2" role="alert">@uploadError</p>
+                        }
+                    </div>
                 </fieldset>
 
                 @if (saveError is not null)
@@ -209,16 +174,10 @@ else if (designs.Count > 0)
     private string? saveError;
     private string? uploadError;
 
-    private string imageMode = "preset";   // "keep" | "upload" | "preset"
-    private string? existingImageUrl;
-    private string? uploadedUrl;
+    private string? existingImageUrl;   // current photo when editing
+    private string? uploadedUrl;         // newly uploaded photo (takes priority)
 
-    private string? PreviewUrl => imageMode switch
-    {
-        "keep" => existingImageUrl,
-        "upload" => uploadedUrl,
-        _ => ArtLibrary.Url(input.Category, input.PresetTheme, input.PresetTone),
-    };
+    private string? PreviewUrl => uploadedUrl ?? existingImageUrl;
 
     protected override async Task OnInitializedAsync()
     {
@@ -229,14 +188,9 @@ else if (designs.Count > 0)
 
     private async Task LoadAsync() => designs = await DesignService.GetOwnedAsync(userId);
 
-    private void UseKeep() => imageMode = "keep";
-    private void UseUpload() => imageMode = "upload";
-    private void UsePreset() => imageMode = "preset";
-
     private void StartNew()
     {
         input = new DesignInput();
-        imageMode = "preset";
         existingImageUrl = null;
         uploadedUrl = null;
         uploadError = saveError = message = null;
@@ -254,7 +208,6 @@ else if (designs.Count > 0)
             PriceAmount = d.PriceAmount,
             DurationMinutes = d.DurationMinutes,
         };
-        imageMode = "keep";
         existingImageUrl = d.ImageUrl;
         uploadedUrl = null;
         uploadError = saveError = message = null;
@@ -283,16 +236,11 @@ else if (designs.Count > 0)
     {
         saveError = null;
 
-        string? imageUrl = imageMode switch
-        {
-            "keep" => existingImageUrl,
-            "upload" => uploadedUrl,
-            _ => ArtLibrary.Url(input.Category, input.PresetTheme, input.PresetTone),
-        };
+        var imageUrl = uploadedUrl ?? existingImageUrl;
 
         if (string.IsNullOrEmpty(imageUrl))
         {
-            saveError = "Please upload a photo, or switch to a cute illustration.";
+            saveError = "Please upload a photo of your design.";
             return;
         }
 
